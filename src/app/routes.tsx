@@ -11,6 +11,10 @@ import { CartPage } from '../cart/CartPage';
 import { ProductPage } from '../catalogue/ProductPage';
 import { RestaurantPage } from '../catalogue/RestaurantPage';
 import { RestaurantsPage } from '../catalogue/RestaurantsPage';
+import { CheckoutPage } from '../checkout/CheckoutPage';
+import { PaymentPage } from '../checkout/PaymentPage';
+import { OrderPage } from '../orders/OrderPage';
+import { OrdersPage } from '../orders/OrdersPage';
 import { AppLayout } from './AppLayout';
 
 export const routes: RouteObject[] = [
@@ -36,6 +40,10 @@ export const routes: RouteObject[] = [
             element: <ProductPage />,
           },
           { path: '/panier', element: <CartPage /> },
+          { path: '/commande', element: <CheckoutPage /> },
+          { path: '/commandes', element: <OrdersPage /> },
+          { path: '/commandes/:orderId', element: <OrderPage /> },
+          { path: '/commandes/:orderId/paiement', element: <PaymentPage /> },
           { path: '/profil', element: <ProfilePage /> },
           { path: '/profil/informations', element: <PersonalInfoPage /> },
           { path: '/profil/preferences', element: <PreferencesPage /> },
