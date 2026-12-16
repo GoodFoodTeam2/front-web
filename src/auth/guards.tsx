@@ -28,6 +28,6 @@ export function GuestOnly() {
   const from = (location.state as { from?: { pathname: string } } | null)?.from;
 
   if (isAuthenticated)
-    return <Navigate to={from?.pathname ?? '/profil'} replace />;
+    return <Navigate to={from?.pathname ?? '/restaurants'} replace />;
   return <Outlet />;
 }
