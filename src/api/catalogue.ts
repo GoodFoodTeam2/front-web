@@ -7,7 +7,7 @@ export type RestaurantSummary = {
   slug: string;
   name: string;
   description: string | null;
-  address: { city: string };
+  address: { city: string; countryIsoCode: string };
   coverImageUrl: string | null;
   deliveryFeeCents: number;
   minimumOrderCents: number;

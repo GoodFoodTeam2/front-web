@@ -72,4 +72,26 @@ Le service Auth doit vérifier le jeton lui-même : Kong ne le contrôle pas sur
 
 Les restaurants et les plats sont lus sur l’API Catalogue. Le panier est conservé par l’API
 Commande : il est partagé entre les appareils d’un même client et limité à un restaurant.
-La validation de la commande relève de SCRUM-114.
+
+## Commande, paiement et suivi (SCRUM-114, SCRUM-115)
+
+| Page            | Adresse                        |
+| --------------- | ------------------------------ |
+| Commande        | `/commande`                    |
+| Paiement        | `/commandes/:orderId/paiement` |
+| Suivi et détail | `/commandes/:orderId`          |
+| Historique      | `/commandes`                   |
+
+Le paiement par carte utilise Stripe Elements : renseigner `VITE_STRIPE_PUBLISHABLE_KEY`.
+
+La pile locale simule le prestataire (`PAYMENT_PROVIDER=fake`). La page de paiement attend
+alors la confirmation, à envoyer avec l'identifiant qu'elle affiche en développement :
+
+```powershell
+docker exec goodfood-local-order-1 npm run payment:simulate -- --payment <fake_pi_…> --url http://localhost:3000/v1/payments/webhook
+```
+
+Ajouter `--result refused` pour simuler un refus.
+
+Le suivi est actualisé toutes les 10 secondes. La position du livreur sur une carte n'est pas
+affichée.

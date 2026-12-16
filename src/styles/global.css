@@ -633,3 +633,78 @@ a.button {
   font-size: 1.15rem;
   font-weight: 800;
 }
+
+fieldset.card {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+fieldset.card > legend {
+  float: left;
+  width: 100%;
+  margin-bottom: 1rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+fieldset.card > legend + * {
+  clear: both;
+}
+.slots {
+  max-height: 14rem;
+  overflow-y: auto;
+  padding: 4px;
+}
+.stack {
+  display: grid;
+  gap: 1rem;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  column-gap: 0.75rem;
+}
+.block {
+  margin-top: 1rem;
+}
+.block h2 {
+  margin-top: 0;
+}
+.order {
+  color: var(--text);
+  text-decoration: none;
+}
+.order > :nth-child(even) {
+  justify-self: end;
+}
+.item {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0;
+}
+.item p {
+  margin: 0.25rem 0 0;
+}
+.timeline {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+}
+.timeline li {
+  display: grid;
+  padding: 0 0 1rem 1.25rem;
+  border-left: 2px solid var(--border);
+}
+.timeline li:last-child {
+  border-color: var(--primary);
+}
+.notice code {
+  display: block;
+  margin-top: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.summary a.button {
+  width: 100%;
+  padding: 0 0.75rem;
+  text-align: center;
+}

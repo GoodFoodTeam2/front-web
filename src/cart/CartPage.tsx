@@ -129,9 +129,11 @@ export function CartPage() {
                 commande.
               </p>
             )}
-            <p className="muted small">
-              La validation de la commande sera bientôt disponible.
-            </p>
+            {details && missingCents <= 0 && (
+              <Link className="button" to="/commande">
+                Continuer vers la commande
+              </Link>
+            )}
           </aside>
         </div>
       )}

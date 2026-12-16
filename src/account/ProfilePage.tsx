@@ -1,4 +1,10 @@
-import { ChevronRight, LogOut, Settings, User } from 'lucide-react';
+import {
+  ChevronRight,
+  LogOut,
+  ReceiptText,
+  Settings,
+  User,
+} from 'lucide-react';
 import { Link } from 'react-router';
 import { session } from '../auth/session';
 import { useSession } from '../auth/useSession';
@@ -22,6 +28,11 @@ export function ProfilePage() {
         </div>
       </section>
       <nav className="menu" aria-label="Mon compte">
+        <Link className="menu-item" to="/commandes">
+          <ReceiptText size={20} />
+          Mes commandes
+          <ChevronRight size={20} />
+        </Link>
         <Link className="menu-item" to="/profil/informations">
           <User size={20} />
           Informations personnelles
