@@ -60,3 +60,16 @@ Le front est prêt, mais la route n'existe pas encore. En attendant, l'enregistr
 | `409`          | adresse e-mail déjà utilisée (`ProblemDetails`)                           |
 
 Le service Auth doit vérifier le jeton lui-même : Kong ne le contrôle pas sur ces routes.
+
+## Catalogue et panier (SCRUM-113)
+
+| Page             | Adresse                               |
+| ---------------- | ------------------------------------- |
+| Restaurants      | `/restaurants`                        |
+| Carte            | `/restaurants/:slug`                  |
+| Détail d’un plat | `/restaurants/:slug/plats/:productId` |
+| Panier           | `/panier`                             |
+
+Les restaurants et les plats sont lus sur l’API Catalogue. Le panier est conservé par l’API
+Commande : il est partagé entre les appareils d’un même client et limité à un restaurant.
+La validation de la commande relève de SCRUM-114.

@@ -12,3 +12,5 @@ afterEach(async () => {
   localStorage.clear();
   vi.unstubAllGlobals();
 });
+
+window.scrollTo = () => {};

@@ -7,6 +7,10 @@ import { ProfilePage } from '../account/ProfilePage';
 import { RegisterPage } from '../account/RegisterPage';
 import { ResetPasswordPage } from '../account/ResetPasswordPage';
 import { GuestOnly, RequireAuth } from '../auth/guards';
+import { CartPage } from '../cart/CartPage';
+import { ProductPage } from '../catalogue/ProductPage';
+import { RestaurantPage } from '../catalogue/RestaurantPage';
+import { RestaurantsPage } from '../catalogue/RestaurantsPage';
 import { AppLayout } from './AppLayout';
 
 export const routes: RouteObject[] = [
@@ -25,6 +29,13 @@ export const routes: RouteObject[] = [
       {
         element: <AppLayout />,
         children: [
+          { path: '/restaurants', element: <RestaurantsPage /> },
+          { path: '/restaurants/:slug', element: <RestaurantPage /> },
+          {
+            path: '/restaurants/:slug/plats/:productId',
+            element: <ProductPage />,
+          },
+          { path: '/panier', element: <CartPage /> },
           { path: '/profil', element: <ProfilePage /> },
           { path: '/profil/informations', element: <PersonalInfoPage /> },
           { path: '/profil/preferences', element: <PreferencesPage /> },
@@ -32,5 +43,5 @@ export const routes: RouteObject[] = [
       },
     ],
   },
-  { path: '*', element: <Navigate to="/profil" replace /> },
+  { path: '*', element: <Navigate to="/restaurants" replace /> },
 ];
