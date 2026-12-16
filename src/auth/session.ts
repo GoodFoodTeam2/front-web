@@ -98,6 +98,10 @@ export const session = {
     }
   },
 
+  async renew(): Promise<void> {
+    await refresh(await session.ensureFresh());
+  },
+
   async ensureFresh(): Promise<Tokens> {
     const current = read();
     if (!current) throw expire();

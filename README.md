@@ -39,5 +39,24 @@ npm run build
 | Nouveau mot de passe | `/reinitialiser-mot-de-passe`                            |
 | Profil               | `/profil`, `/profil/informations`, `/profil/preferences` |
 
-Limites actuelles de l'API Auth : le profil n'est pas modifiable (lecture depuis le jeton) et
-les préférences sont conservées dans le navigateur.
+Les préférences sont conservées dans le navigateur.
+
+### Modification du profil : route attendue du service Auth
+
+Le front est prêt, mais la route n'existe pas encore. En attendant, l'enregistrement affiche
+« La modification du profil n'est pas encore disponible ».
+
+`PATCH /auth/api/auth/me`, avec `Authorization: Bearer <jeton>` :
+
+```json
+{ "firstName": "Léa", "lastName": "Bernard", "email": "lea@example.test" }
+```
+
+| Réponse        | Cas                                                                       |
+| -------------- | ------------------------------------------------------------------------- |
+| `200` ou `204` | profil mis à jour ; le front renouvelle la session pour relire les claims |
+| `400`          | champs invalides (`ValidationProblemDetails`)                             |
+| `401`          | jeton absent ou expiré                                                    |
+| `409`          | adresse e-mail déjà utilisée (`ProblemDetails`)                           |
+
+Le service Auth doit vérifier le jeton lui-même : Kong ne le contrôle pas sur ces routes.

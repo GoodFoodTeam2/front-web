@@ -29,7 +29,7 @@ describe('parcours compte', () => {
 
     await logIn();
 
-    expect(await screen.findByText('Léa')).toBeInTheDocument();
+    expect(await screen.findByDisplayValue('Léa')).toBeInTheDocument();
   });
 
   it('affiche le message du service en cas d’échec', async () => {
