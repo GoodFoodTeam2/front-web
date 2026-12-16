@@ -1,10 +1,13 @@
 import { ChevronLeft } from 'lucide-react';
+import { lazy, Suspense } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { formatPrice } from '../catalogue/format';
 import { Alert } from '../components/Alert';
 import { LoadError } from '../components/LoadError';
 import { DELIVERY_STATUS, formatDateTime, ORDER_STATUS } from './status';
 import { useOrderTracking } from './useOrderTracking';
+
+const CourierMap = lazy(() => import('./CourierMap'));
 
 export function OrderPage() {
   const { orderId = '' } = useParams();
@@ -33,7 +36,13 @@ export function OrderPage() {
       ) : (
         <>
           <p className="kicker">{order.orderNumber}</p>
-          <h1>{ORDER_STATUS[order.status]}</h1>
+          <h1>
+            {order.status === 'completed' &&
+            delivery &&
+            delivery.status !== 'delivered'
+              ? 'Préparation terminée'
+              : ORDER_STATUS[order.status]}
+          </h1>
           <p className="muted">{order.restaurantName}</p>
           {order.status === 'created' && (
             <Link className="button" to={`/commandes/${order.id}/paiement`}>
@@ -58,6 +67,14 @@ export function OrderPage() {
                   {delivery.late ? 'En retard · prévue' : 'Livraison estimée'} ·{' '}
                   {formatDateTime(delivery.scheduledAt)}
                 </p>
+              )}
+              {delivery.status === 'in_delivery' && (
+                <Suspense fallback={<p role="status">Chargement…</p>}>
+                  <CourierMap
+                    deliveryId={delivery.id}
+                    restaurantId={order.restaurantId}
+                  />
+                </Suspense>
               )}
               <ol className="timeline">
                 {delivery.statusHistory.map((entry) => (

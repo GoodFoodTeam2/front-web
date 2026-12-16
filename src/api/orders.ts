@@ -18,6 +18,7 @@ export type Order = {
   id: string;
   orderNumber: string;
   status: OrderStatus;
+  restaurantId: string;
   restaurantName: string;
   shippingAddress: Address;
   items: {
@@ -65,7 +66,17 @@ export type DeliveryStatus =
   | 'failed'
   | 'cancelled';
 
+export type Tracking = {
+  trackingOpen: boolean;
+  courierPosition: {
+    latitude: number;
+    longitude: number;
+    recordedAt: string;
+  } | null;
+};
+
 export type Delivery = {
+  id: string;
   status: DeliveryStatus;
   scheduledAt: string;
   statusHistory: { status: DeliveryStatus; at: string; reason?: string }[];
@@ -105,6 +116,10 @@ export const ordersApi = {
 };
 
 export const deliveryApi = {
+  tracking: (deliveryId: string) =>
+    request<Tracking>(
+      `/delivery/v1/deliveries/${encodeURIComponent(deliveryId)}/tracking`,
+    ),
   slots: async (restaurantId: string, date: string) =>
     readJson<DeliverySlots>(
       await send(

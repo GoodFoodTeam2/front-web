@@ -55,7 +55,11 @@ const slot = {
   endsAt: '2026-12-16T19:15:00+01:00',
 };
 
-async function open(path: string, paymentStatus = 'accepted') {
+async function open(
+  path: string,
+  paymentStatus = 'accepted',
+  delivery?: object,
+) {
   const payment = {
     id: 'pay1',
     status: paymentStatus,
@@ -67,7 +71,17 @@ async function open(path: string, paymentStatus = 'accepted') {
     if (url === '/order/v1/cart') return json(cart);
     if (url.includes('/delivery-slots'))
       return json({ timezone: 'Europe/Paris', slots: [slot] });
-    if (url === '/delivery/v1/orders/o1/delivery') return json({}, 404);
+    if (url === '/delivery/v1/orders/o1/delivery')
+      return delivery ? json(delivery) : json({}, 404);
+    if (url === '/delivery/v1/deliveries/d1/tracking')
+      return json({
+        trackingOpen: true,
+        courierPosition: {
+          latitude: 43.6,
+          longitude: 1.44,
+          recordedAt: new Date().toISOString(),
+        },
+      });
     if (url === '/order/v1/orders' && post) return json(order, 201);
     if (url.startsWith('/order/v1/orders?'))
       return json({ items: [order], total: 1 });
@@ -142,6 +156,19 @@ describe('commande', () => {
       'Paiement refusé : Carte refusée',
     );
     expect(screen.getByRole('button', { name: /Payer/ })).toBeEnabled();
+  });
+
+  it('montre le livreur sur la carte pendant la livraison', async () => {
+    await open('/commandes/o1', 'accepted', {
+      id: 'd1',
+      status: 'in_delivery',
+      scheduledAt: slot.startsAt,
+      statusHistory: [],
+      late: false,
+    });
+
+    expect(await screen.findByTitle('Livreur')).toBeInTheDocument();
+    expect(screen.getByText('Position du livreur à jour.')).toBeInTheDocument();
   });
 
   it('liste les commandes et ouvre leur détail', async () => {
