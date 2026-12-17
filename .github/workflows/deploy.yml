@@ -26,5 +26,7 @@ jobs:
     with:
       service: front-web
       ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # Clé publique Stripe (pk_test_…), variable du dépôt : intégrée au JavaScript du site
+      build-args: VITE_STRIPE_PUBLISHABLE_KEY=${{ vars.STRIPE_PUBLISHABLE_KEY }}
     secrets:
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
