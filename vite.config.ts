@@ -38,10 +38,9 @@ export default defineConfig(({ mode }) => {
         exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx'],
         reporter: ['text', 'html'],
         thresholds: Object.fromEntries(
-          ['account', 'api', 'auth', 'cart', 'checkout'].map((folder) => [
-            `src/${folder}/**`,
-            { lines: 80, branches: 80 },
-          ]),
+          ['account', 'api', 'auth', 'cart', 'checkout', 'courier'].map(
+            (folder) => [`src/${folder}/**`, { lines: 80, branches: 80 }],
+          ),
         ),
       },
     },

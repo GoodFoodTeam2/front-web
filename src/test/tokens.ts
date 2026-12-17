@@ -1,11 +1,16 @@
 import type { Tokens } from '../api/auth';
 
-export function tokens(accessLifetimeMs = 900_000, name = 'a'): Tokens {
+export function tokens(
+  accessLifetimeMs = 900_000,
+  name = 'a',
+  role = 'Client',
+): Tokens {
   const claims = {
     sub: 'user-1',
     email: 'client@example.test',
     given_name: 'Léa',
     family_name: 'Bernard',
+    role,
   };
   const payload = btoa(
     String.fromCharCode(...new TextEncoder().encode(JSON.stringify(claims))),

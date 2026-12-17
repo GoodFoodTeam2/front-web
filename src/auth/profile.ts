@@ -3,6 +3,7 @@ export type Profile = {
   email: string;
   firstName: string;
   lastName: string;
+  role: string | null;
 };
 
 export function readProfile(accessToken: string): Profile | null {
@@ -16,6 +17,7 @@ export function readProfile(accessToken: string): Profile | null {
       email: claims.email,
       firstName: claims.given_name,
       lastName: claims.family_name,
+      role: claims.role ?? null,
     };
   } catch {
     return null;

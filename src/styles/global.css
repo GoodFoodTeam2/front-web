@@ -722,3 +722,49 @@ fieldset.card > legend + * {
   background: var(--surface);
   font-size: 1.25rem;
 }
+
+/* Espace livreur */
+.offer p {
+  margin: 0.5rem 0 0;
+}
+.line-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.notice.small {
+  padding: 0.3rem 0.6rem;
+}
+.contact-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+.contact-links .link,
+.block > .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.textarea {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--surface);
+  font: inherit;
+  resize: vertical;
+}
+.textarea:focus {
+  outline: 0;
+  border-color: var(--primary);
+}
+.link-button.danger {
+  display: block;
+  margin: 0.75rem auto 0;
+  color: var(--danger);
+}
+.topbar-action.icon-button {
+  color: var(--text);
+}

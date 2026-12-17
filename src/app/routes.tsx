@@ -6,12 +6,15 @@ import { PreferencesPage } from '../account/PreferencesPage';
 import { ProfilePage } from '../account/ProfilePage';
 import { RegisterPage } from '../account/RegisterPage';
 import { ResetPasswordPage } from '../account/ResetPasswordPage';
-import { GuestOnly, RequireAuth } from '../auth/guards';
+import { GuestOnly, RequireAuth, RequireSpace } from '../auth/guards';
 import { CartPage } from '../cart/CartPage';
 import { ProductPage } from '../catalogue/ProductPage';
 import { RestaurantPage } from '../catalogue/RestaurantPage';
 import { RestaurantsPage } from '../catalogue/RestaurantsPage';
 import { CheckoutPage } from '../checkout/CheckoutPage';
+import { CourierDeliveryPage } from '../courier/CourierDeliveryPage';
+import { CourierHomePage } from '../courier/CourierHomePage';
+import { CourierLayout } from '../courier/CourierLayout';
 import { PaymentPage } from '../checkout/PaymentPage';
 import { OrderPage } from '../orders/OrderPage';
 import { OrdersPage } from '../orders/OrdersPage';
@@ -31,22 +34,46 @@ export const routes: RouteObject[] = [
     element: <RequireAuth />,
     children: [
       {
-        element: <AppLayout />,
+        element: <RequireSpace space="client" />,
         children: [
-          { path: '/restaurants', element: <RestaurantsPage /> },
-          { path: '/restaurants/:slug', element: <RestaurantPage /> },
           {
-            path: '/restaurants/:slug/plats/:productId',
-            element: <ProductPage />,
+            element: <AppLayout />,
+            children: [
+              { path: '/restaurants', element: <RestaurantsPage /> },
+              { path: '/restaurants/:slug', element: <RestaurantPage /> },
+              {
+                path: '/restaurants/:slug/plats/:productId',
+                element: <ProductPage />,
+              },
+              { path: '/panier', element: <CartPage /> },
+              { path: '/commande', element: <CheckoutPage /> },
+              { path: '/commandes', element: <OrdersPage /> },
+              { path: '/commandes/:orderId', element: <OrderPage /> },
+              {
+                path: '/commandes/:orderId/paiement',
+                element: <PaymentPage />,
+              },
+              { path: '/profil', element: <ProfilePage /> },
+              { path: '/profil/informations', element: <PersonalInfoPage /> },
+              { path: '/profil/preferences', element: <PreferencesPage /> },
+            ],
           },
-          { path: '/panier', element: <CartPage /> },
-          { path: '/commande', element: <CheckoutPage /> },
-          { path: '/commandes', element: <OrdersPage /> },
-          { path: '/commandes/:orderId', element: <OrderPage /> },
-          { path: '/commandes/:orderId/paiement', element: <PaymentPage /> },
-          { path: '/profil', element: <ProfilePage /> },
-          { path: '/profil/informations', element: <PersonalInfoPage /> },
-          { path: '/profil/preferences', element: <PreferencesPage /> },
+        ],
+      },
+      {
+        element: <RequireSpace space="courier" />,
+        children: [
+          {
+            path: '/livreur',
+            element: <CourierLayout />,
+            children: [
+              { index: true, element: <CourierHomePage /> },
+              {
+                path: 'livraisons/:deliveryId',
+                element: <CourierDeliveryPage />,
+              },
+            ],
+          },
         ],
       },
     ],

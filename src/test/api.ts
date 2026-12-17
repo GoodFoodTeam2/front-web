@@ -37,7 +37,7 @@ export function mock(
 
 export const offline = () => HttpResponse.error();
 
-export async function signIn(lifetimeMs?: number) {
-  mock('post', '/auth/api/auth/login', reply(tokens(lifetimeMs)));
+export async function signIn(lifetimeMs?: number, role?: string) {
+  mock('post', '/auth/api/auth/login', reply(tokens(lifetimeMs, 'a', role)));
   await session.login('client@example.test', 'secret');
 }
