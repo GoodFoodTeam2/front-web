@@ -1,142 +1,160 @@
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
-import { routes } from '../app/routes';
-import { session } from '../auth/session';
-import { json, tokens } from '../test/tokens';
+import { screen } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
+import { mock, offline, reply, signIn } from '../test/api';
+import {
+  cartOf,
+  mockCheckout,
+  mockPayment,
+  order,
+  payment,
+  paymentSession,
+  slot,
+} from '../test/fixtures';
+import { renderApp } from '../test/render';
 
-const restaurant = {
-  id: 'r1',
-  slug: 'smash',
-  name: 'Smash',
-  address: { city: 'Toulouse', countryIsoCode: 'FR' },
-  deliveryFeeCents: 100,
-  minimumOrderCents: 500,
-};
+const ORDERS = '/order/v1/orders';
+const PAYMENTS = '/order/v1/orders/o1/payments';
+const SLOTS = '/delivery/v1/restaurants/r1/delivery-slots';
+const PAY_PAGE = '/commandes/o1/paiement';
 
-const cart = {
-  restaurant: { id: 'r1', name: 'Smash' },
-  items: [
-    {
-      id: 'l1',
-      productId: 'p1',
-      name: 'Burger',
-      choices: [],
-      unitPriceCents: 1000,
-      quantity: 1,
-      lineTotalCents: 1000,
-    },
-  ],
-  itemsCount: 1,
-  itemsTotalCents: 1000,
-};
-
-const order = {
-  id: 'o1',
-  orderNumber: 'GF-0001',
-  status: 'created',
-  restaurantName: 'Smash',
-  shippingAddress: {
-    line1: '1 rue des Lois',
-    postalCode: '31000',
-    city: 'Toulouse',
-    countryIsoCode: 'FR',
-  },
-  items: [],
-  itemsTotalCents: 1000,
-  shippingTotalCents: 100,
-  discountTotalCents: 0,
-  grandTotalCents: 1100,
-  submittedAt: '2026-12-16T12:00:00Z',
-};
-
-const slot = {
-  startsAt: '2026-12-16T19:00:00+01:00',
-  endsAt: '2026-12-16T19:15:00+01:00',
-};
-
-async function open(
-  path: string,
-  paymentStatus = 'accepted',
-  delivery?: object,
-) {
-  const payment = {
-    id: 'pay1',
-    status: paymentStatus,
-    failureReason: paymentStatus === 'refused' ? 'Carte refusée' : null,
-  };
-  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    const post = init?.method === 'POST';
-    if (url === '/auth/api/auth/login') return json(tokens());
-    if (url === '/order/v1/cart') return json(cart);
-    if (url.includes('/delivery-slots'))
-      return json({ timezone: 'Europe/Paris', slots: [slot] });
-    if (url === '/delivery/v1/orders/o1/delivery')
-      return delivery ? json(delivery) : json({}, 404);
-    if (url === '/delivery/v1/deliveries/d1/tracking')
-      return json({
-        trackingOpen: true,
-        courierPosition: {
-          latitude: 43.6,
-          longitude: 1.44,
-          recordedAt: new Date().toISOString(),
-        },
-      });
-    if (url === '/order/v1/orders' && post) return json(order, 201);
-    if (url.startsWith('/order/v1/orders?'))
-      return json({ items: [order], total: 1 });
-    if (url === '/order/v1/orders/o1') return json(order);
-    if (url === '/order/v1/orders/o1/payments')
-      return json(
-        post ? { ...payment, clientSecret: 'fake_pi_1_secret_x' } : [payment],
-      );
-    return json(restaurant);
-  });
-  vi.stubGlobal('fetch', fetchMock);
-  await session.login('client@example.test', 'secret');
-
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
-  render(<RouterProvider router={router} />);
-  return { fetchMock, router };
+async function open(path: string) {
+  await signIn();
+  return renderApp(path);
 }
+
+async function openCheckout() {
+  mockCheckout();
+  const view = await open('/commande');
+  await screen.findByRole('button', { name: 'Continuer vers le paiement' });
+  return view;
+}
+
+async function openPayment(path = PAY_PAGE) {
+  mockPayment();
+  return open(path);
+}
+
+async function fill(
+  user: UserEvent,
+  { phone = '+33 6 12 34 56 78', postalCode = '31000', withSlot = true } = {},
+) {
+  await user.type(screen.getByLabelText('Adresse'), '1 rue des Lois');
+  await user.type(screen.getByLabelText('Code postal'), postalCode);
+  await user.type(screen.getByLabelText('Ville'), 'Toulouse');
+  await user.type(screen.getByLabelText('Téléphone'), phone);
+  if (withSlot) {
+    await user.click(await screen.findByLabelText('19:00 – 19:15'));
+  }
+}
+
+const submit = (user: UserEvent) =>
+  user.click(
+    screen.getByRole('button', { name: 'Continuer vers le paiement' }),
+  );
+
+const pay = async (user: UserEvent) =>
+  user.click(await screen.findByRole('button', { name: /Payer/ }));
 
 describe('commande', () => {
   it('crée la commande avec le créneau choisi puis passe au paiement', async () => {
-    const { fetchMock, router } = await open('/commande');
-    const user = userEvent.setup();
-    const submit = await screen.findByRole('button', {
-      name: 'Continuer vers le paiement',
-    });
+    const created = mock('post', ORDERS, reply(order, 201));
+    mock('get', '/order/v1/orders/o1', reply(order));
+    const { user, router } = await openCheckout();
 
-    await user.click(submit);
+    await submit(user);
     expect(screen.getByRole('alert')).toHaveTextContent('Complétez');
-
-    await user.type(screen.getByLabelText('Adresse'), '1 rue des Lois');
-    await user.type(screen.getByLabelText('Code postal'), '31000');
-    await user.type(screen.getByLabelText('Ville'), 'Toulouse');
-    await user.type(screen.getByLabelText('Téléphone'), '+33 6 12 34 56 78');
-    await user.click(await screen.findByLabelText('19:00 – 19:15'));
-    await user.click(submit);
+    await fill(user);
+    await submit(user);
 
     expect(
       await screen.findByRole('button', { name: /Payer 11,00/ }),
     ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/commandes/o1/paiement');
-    const call = fetchMock.mock.calls.find(
-      ([url, init]) => url === '/order/v1/orders' && init?.method === 'POST',
-    )!;
-    expect(JSON.parse(call[1]!.body as string)).toMatchObject({
-      customer: { phone: '+33612345678' },
-      shippingAddress: { countryIsoCode: 'FR' },
+    expect(router.state.location.pathname).toBe(PAY_PAGE);
+    expect(created).toHaveLength(1);
+    expect(created[0]!.headers.get('Authorization')).toMatch(/^Bearer /);
+    expect(created[0]!.body).toEqual({
+      customer: {
+        firstName: 'Léa',
+        lastName: 'Bernard',
+        email: 'client@example.test',
+        phone: '+33612345678',
+      },
+      shippingAddress: {
+        line1: '1 rue des Lois',
+        postalCode: '31000',
+        city: 'Toulouse',
+        countryIsoCode: 'FR',
+      },
       requestedDeliveryAt: slot.startsAt,
     });
   });
 
-  it('confirme la commande une fois le paiement accepté', async () => {
-    const { router } = await open('/commandes/o1/paiement');
-    const user = userEvent.setup();
+  it.each([
+    ['un téléphone invalide', { phone: '0612' }, 'format international'],
+    ['un code postal invalide', { postalCode: '1' }, 'code postal valide'],
+    ['un créneau manquant', { withSlot: false }, 'Choisissez un créneau'],
+  ])('n’envoie rien avec %s', async (_, values, message) => {
+    const { user } = await openCheckout();
 
-    await user.click(await screen.findByRole('button', { name: /Payer/ }));
+    await fill(user, values);
+    await submit(user);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+  });
+
+  it.each([
+    ['une erreur serveur', () => reply({}, 500), '(500)'],
+    ['une coupure réseau', offline, 'Connexion au serveur impossible'],
+  ])('reste sur la commande après %s', async (_, response, message) => {
+    mock('post', ORDERS, response);
+    const { user, router } = await openCheckout();
+
+    await fill(user);
+    await submit(user);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(router.state.location.pathname).toBe('/commande');
+    expect(screen.getByLabelText('Adresse')).toHaveValue('1 rue des Lois');
+  });
+
+  it('demande les créneaux du jour et permet de réessayer', async () => {
+    mockCheckout();
+    const slots = mock(
+      'get',
+      SLOTS,
+      reply({}, 503),
+      reply({ timezone: 'Europe/Paris', slots: [] }),
+    );
+    const { user } = await open('/commande');
+
+    await user.click(await screen.findByRole('button', { name: 'Réessayer' }));
+
+    expect(
+      await screen.findByText('Aucun créneau disponible ce jour-là.'),
+    ).toBeInTheDocument();
+    expect(slots[0]!.url.searchParams.get('date')).toMatch(
+      /^\d{4}-\d{2}-\d{2}$/,
+    );
+  });
+
+  it('renvoie au panier quand il est vide', async () => {
+    mock('get', '/order/v1/cart', reply(cartOf(0)));
+
+    const { router } = await open('/commande');
+
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe('/panier'),
+    );
+  });
+});
+
+describe('paiement', () => {
+  it('confirme la commande une fois le paiement accepté', async () => {
+    const started = mock('post', PAYMENTS, reply(paymentSession()));
+    mock('get', PAYMENTS, reply([payment('accepted')]));
+    const { user, router } = await openPayment();
+
+    await pay(user);
 
     expect(
       await screen.findByText(
@@ -144,13 +162,35 @@ describe('commande', () => {
       ),
     ).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/commandes/o1');
+    expect(started).toHaveLength(1);
   });
 
-  it('explique le refus du paiement et permet de réessayer', async () => {
-    await open('/commandes/o1/paiement', 'refused');
-    const user = userEvent.setup();
+  it('attend la confirmation en interrogeant le service', async () => {
+    mock('post', PAYMENTS, reply(paymentSession()));
+    const polled = mock(
+      'get',
+      PAYMENTS,
+      reply([payment('pending')]),
+      reply([payment('accepted')]),
+    );
+    const { user, router } = await openPayment();
 
-    await user.click(await screen.findByRole('button', { name: /Payer/ }));
+    await pay(user);
+
+    expect(screen.getByRole('status')).toHaveTextContent('en cours');
+    await vi.waitFor(
+      () => expect(router.state.location.pathname).toBe('/commandes/o1'),
+      { timeout: 8000 },
+    );
+    expect(polled.length).toBeGreaterThanOrEqual(2);
+  }, 10_000);
+
+  it('explique le refus du paiement et permet de réessayer', async () => {
+    mock('post', PAYMENTS, reply(paymentSession()));
+    mock('get', PAYMENTS, reply([payment('refused', 'Carte refusée')]));
+    const { user } = await openPayment();
+
+    await pay(user);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Paiement refusé : Carte refusée',
@@ -158,22 +198,96 @@ describe('commande', () => {
     expect(screen.getByRole('button', { name: /Payer/ })).toBeEnabled();
   });
 
-  it('montre le livreur sur la carte pendant la livraison', async () => {
-    await open('/commandes/o1', 'accepted', {
-      id: 'd1',
-      status: 'in_delivery',
-      scheduledAt: slot.startsAt,
-      statusHistory: [],
-      late: false,
+  it('ne lance qu’un paiement malgré un double clic', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const started = mock('post', PAYMENTS, async () => {
+      await held;
+      return reply({}, 500);
     });
+    const { user } = await openPayment();
+    const button = await screen.findByRole('button', { name: /Payer/ });
+
+    await user.dblClick(button);
+
+    expect(button).toBeDisabled();
+    release();
+    expect(await screen.findByRole('alert')).toHaveTextContent('(500)');
+    expect(started).toHaveLength(1);
+  });
+
+  it('permet de réessayer après une coupure réseau', async () => {
+    mock('post', PAYMENTS, offline);
+    const { user } = await openPayment();
+
+    await pay(user);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('réseau');
+    expect(screen.getByRole('button', { name: /Payer/ })).toBeEnabled();
+  });
+
+  it('reprend le suivi au retour du prestataire', async () => {
+    mock('get', PAYMENTS, reply([payment('accepted')]));
+
+    const { router } = await openPayment(
+      `${PAY_PAGE}?redirect_status=succeeded`,
+    );
+
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe('/commandes/o1'),
+    );
+  });
+
+  it('ne fait pas repayer une commande déjà réglée', async () => {
+    mockPayment();
+    mock('get', '/order/v1/orders/o1', reply({ ...order, status: 'paid' }));
+
+    const { router } = await open(PAY_PAGE);
+
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe('/commandes/o1'),
+    );
+  });
+});
+
+describe('suivi et historique', () => {
+  it('montre le livreur sur la carte pendant la livraison', async () => {
+    mockPayment();
+    mock(
+      'get',
+      '/delivery/v1/orders/o1/delivery',
+      reply({
+        id: 'd1',
+        status: 'in_delivery',
+        scheduledAt: slot.startsAt,
+        statusHistory: [],
+        late: false,
+      }),
+    );
+    mock(
+      'get',
+      '/delivery/v1/deliveries/d1/tracking',
+      reply({
+        trackingOpen: true,
+        courierPosition: {
+          latitude: 43.6,
+          longitude: 1.44,
+          recordedAt: new Date().toISOString(),
+        },
+      }),
+    );
+    mock('get', '/catalogue/v1/restaurants/:id', reply({}, 404));
+
+    await open('/commandes/o1');
 
     expect(await screen.findByTitle('Livreur')).toBeInTheDocument();
     expect(screen.getByText('Position du livreur à jour.')).toBeInTheDocument();
   });
 
   it('liste les commandes et ouvre leur détail', async () => {
-    await open('/commandes');
-    const user = userEvent.setup();
+    mockPayment();
+    mock('get', ORDERS, reply({ items: [order], total: 1 }));
+    const { user } = await open('/commandes');
 
     await user.click(await screen.findByRole('link', { name: /GF-0001/ }));
 

@@ -29,8 +29,21 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       globals: true,
+      testTimeout: 15_000,
       include: ['src/**/*.test.{ts,tsx}'],
       setupFiles: ['./src/test/setup.ts'],
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx'],
+        reporter: ['text', 'html'],
+        thresholds: Object.fromEntries(
+          ['account', 'api', 'auth', 'cart', 'checkout'].map((folder) => [
+            `src/${folder}/**`,
+            { lines: 80, branches: 80 },
+          ]),
+        ),
+      },
     },
   };
 });
