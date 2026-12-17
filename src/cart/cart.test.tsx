@@ -1,96 +1,31 @@
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, RouterProvider } from 'react-router';
-import { routes } from '../app/routes';
-import { session } from '../auth/session';
-import { json, tokens } from '../test/tokens';
+import { screen } from '@testing-library/react';
+import { mock, offline, reply, signIn } from '../test/api';
+import { cartOf, mockShop, product, restaurant } from '../test/fixtures';
+import { renderApp } from '../test/render';
 
-const restaurant = {
-  id: 'r1',
-  slug: 'smash',
-  name: 'Smash',
-  deliveryFeeCents: 100,
-  minimumOrderCents: 3000,
-};
+const CART = '/order/v1/cart';
+const ITEMS = '/order/v1/cart/items';
+const LINE = '/order/v1/cart/items/l1';
 
-const product = {
-  id: 'p1',
-  name: 'Burger',
-  priceCents: 1000,
-  isAvailable: true,
-  isVegetarian: false,
-  category: { id: 'c1', name: 'Burgers' },
-  allergens: [],
-  options: [
-    {
-      id: 'o1',
-      label: 'Cuisson',
-      description: null,
-      minSelections: 1,
-      maxSelections: 1,
-      choices: [
-        { id: 'a', label: 'À point', priceDeltaCents: 0, isAvailable: true },
-        { id: 'b', label: 'Double', priceDeltaCents: 200, isAvailable: true },
-      ],
-    },
-  ],
-};
-
-function cartOf(quantity: number, restaurantId = 'r1') {
-  return {
-    restaurant: { id: restaurantId, name: 'Smash' },
-    items: quantity
-      ? [
-          {
-            id: 'l1',
-            productId: 'p1',
-            name: 'Burger',
-            choices: [],
-            unitPriceCents: 1000,
-            quantity,
-            lineTotalCents: 1000 * quantity,
-          },
-        ]
-      : [],
-    itemsCount: quantity,
-    itemsTotalCents: 1000 * quantity,
-  };
+async function open(path: string, cart = cartOf(1)) {
+  await signIn();
+  mockShop(cart);
+  return renderApp(path);
 }
 
-const emptyCart = {
-  restaurant: null,
-  items: [],
-  itemsCount: 0,
-  itemsTotalCents: 0,
-};
-
-async function open(path: string, cart: object) {
-  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url === '/auth/api/auth/login') return json(tokens());
-    if (url === '/order/v1/cart') return json(cart);
-    if (url === '/order/v1/cart/items') return json(cartOf(1));
-    if (url === '/order/v1/cart/items/l1' && init?.method === 'PATCH')
-      return json(cartOf(2));
-    if (url === '/catalogue/v1/restaurants/smash/products/p1')
-      return json(product);
-    if (url.endsWith('/products')) return json([]);
-    return json(restaurant);
-  });
-  vi.stubGlobal('fetch', fetchMock);
-  await session.login('client@example.test', 'secret');
-
-  render(
-    <RouterProvider
-      router={createMemoryRouter(routes, { initialEntries: [path] })}
-    />,
-  );
-  return fetchMock;
+async function openProduct(cart = cartOf(0)) {
+  mock('get', '/catalogue/v1/restaurants/smash/products', reply([]));
+  mock('get', '/catalogue/v1/restaurants/smash/products/p1', reply(product));
+  return open('/restaurants/smash/plats/p1', cart);
 }
+
+const increase = () =>
+  screen.findByRole('button', { name: 'Augmenter la quantité' });
 
 describe('panier', () => {
   it('exige les options obligatoires puis ajoute le plat choisi', async () => {
-    const fetchMock = await open('/restaurants/smash/plats/p1', emptyCart);
-    const user = userEvent.setup();
+    const added = mock('post', ITEMS, reply(cartOf(1)));
+    const { user } = await openProduct();
     const add = await screen.findByRole('button', { name: /Ajouter/ });
 
     await user.click(add);
@@ -103,38 +38,88 @@ describe('panier', () => {
     expect(
       await screen.findByText('« Burger » ajouté au panier.'),
     ).toBeInTheDocument();
-    const call = fetchMock.mock.calls.find(
-      ([url]) => url === '/order/v1/cart/items',
-    )!;
-    expect(JSON.parse(call[1]!.body as string)).toEqual({
-      restaurantId: 'r1',
-      productId: 'p1',
-      quantity: 1,
-      choiceIds: ['b'],
-    });
-  });
-
-  it('met le total à jour quand la quantité change', async () => {
-    await open('/panier', cartOf(1));
-    const user = userEvent.setup();
-    expect(await screen.findByText('11,00 €')).toBeInTheDocument();
-
-    await user.click(
-      screen.getByRole('button', { name: 'Augmenter la quantité' }),
-    );
-
-    expect(await screen.findByText('21,00 €')).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Panier, 2 articles' }),
-    ).toBeInTheDocument();
+    expect(added.map((call) => call.body)).toEqual([
+      { restaurantId: 'r1', productId: 'p1', quantity: 1, choiceIds: ['b'] },
+    ]);
   });
 
   it('bloque l’ajout depuis un autre restaurant', async () => {
-    await open('/restaurants/smash/plats/p1', cartOf(1, 'autre'));
+    await openProduct(cartOf(1, 'autre'));
 
     expect(
       await screen.findByRole('button', { name: /Ajouter/ }),
     ).toBeDisabled();
     expect(screen.getByText(/Un seul restaurant à la fois/)).toBeVisible();
+  });
+
+  it('met le total à jour quand la quantité change', async () => {
+    const patched = mock('patch', LINE, reply(cartOf(2)));
+    const { user } = await open('/panier');
+    expect(await screen.findByText('11,00 €')).toBeInTheDocument();
+
+    await user.click(await increase());
+
+    expect(await screen.findByText('21,00 €')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Panier, 2 articles' }),
+    ).toBeInTheDocument();
+    expect(patched[0]!.body).toEqual({ quantity: 2 });
+    expect(patched[0]!.headers.get('Authorization')).toMatch(/^Bearer /);
+  });
+
+  it.each([
+    ['Supprimer Burger', LINE],
+    ['Vider le panier', CART],
+  ])('vide le panier avec « %s »', async (button, path) => {
+    const deleted = mock('delete', path, reply(cartOf(0)));
+    const { user } = await open('/panier');
+
+    await user.click(await screen.findByRole('button', { name: button }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Votre panier est vide' }),
+    ).toBeInTheDocument();
+    expect(deleted).toHaveLength(1);
+  });
+
+  it('bloque la commande sous le minimum du restaurant', async () => {
+    await signIn();
+    mock('get', CART, reply(cartOf(1)));
+    mock(
+      'get',
+      '/catalogue/v1/restaurants/r1',
+      reply({ ...restaurant, minimumOrderCents: 3000 }),
+    );
+    renderApp('/panier');
+
+    expect(await screen.findByText(/Encore 20,00/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Continuer vers la commande' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('relit le panier après un échec de modification', async () => {
+    mock('patch', LINE, reply({}, 500));
+    const { user } = await open('/panier');
+    const button = await increase();
+    const reread = mock('get', CART, reply(cartOf(3)));
+
+    await user.click(button);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('(500)');
+    expect(screen.getByRole('status')).toHaveTextContent('3');
+    expect(reread).toHaveLength(1);
+  });
+
+  it('propose de réessayer quand le panier est inaccessible', async () => {
+    await signIn();
+    mock('get', CART, offline, reply(cartOf(0)));
+    const { user } = renderApp('/panier');
+
+    await user.click(await screen.findByRole('button', { name: 'Réessayer' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Votre panier est vide' }),
+    ).toBeInTheDocument();
   });
 });
