@@ -105,3 +105,10 @@ export function mockPayment() {
   mock('get', '/order/v1/orders/o1', reply(order));
   mock('get', '/delivery/v1/orders/o1/delivery', reply({}, 404));
 }
+
+export const clientProfile = {
+  id: 'user-1',
+  email: 'client@example.test',
+  firstName: 'Léa',
+  lastName: 'Bernard',
+};

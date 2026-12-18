@@ -5,7 +5,11 @@ import { send } from '../api/http';
 const STORAGE_KEY = 'goodfood.session.v1';
 const EXPIRY_MARGIN_MS = 30_000;
 
-export type SessionState = { tokens: Tokens | null; expired: boolean };
+export type SessionState = {
+  tokens: Tokens | null;
+  expired: boolean;
+  passwordChanged?: boolean;
+};
 
 const listeners = new Set<() => void>();
 let pendingRefresh: Promise<Tokens> | null = null;
@@ -49,7 +53,7 @@ window.addEventListener('storage', (event) => {
 });
 
 function expire(): ApiError {
-  publish({ tokens: null, expired: true });
+  if (!state.passwordChanged) publish({ tokens: null, expired: true });
   return new ApiError('Votre session a expiré. Reconnectez-vous.', 401);
 }
 
@@ -57,6 +61,7 @@ function refresh(current: Tokens): Promise<Tokens> {
   pendingRefresh ??= authApi
     .refresh(current.refreshToken)
     .then((tokens) => {
+      if (state.passwordChanged) throw expire();
       publish({ tokens, expired: false });
       return tokens;
     })
@@ -96,6 +101,10 @@ export const session = {
     if (current) {
       await authApi.logout(current.refreshToken).catch(() => undefined);
     }
+  },
+
+  completePasswordChange() {
+    publish({ tokens: null, expired: false, passwordChanged: true });
   },
 
   async renew(): Promise<void> {
