@@ -95,7 +95,7 @@ function PersonalInfoForm({ profile }: { profile: Profile }) {
         value={profile.email}
         readOnly
       />
-      <button className="button" disabled={pending}>
+      <button type="submit" className="button" disabled={pending}>
         {pending ? 'Un instant…' : 'Enregistrer'}
       </button>
     </form>
