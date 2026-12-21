@@ -49,7 +49,7 @@ export function ChangePasswordForm() {
         value={confirmation}
         onChange={(event) => setConfirmation(event.target.value)}
       />
-      <button className="button" disabled={pending}>
+      <button type="submit" className="button" disabled={pending}>
         {pending ? 'Un instant…' : 'Modifier le mot de passe'}
       </button>
     </form>
