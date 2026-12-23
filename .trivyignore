@@ -1,0 +1,2 @@
+# nginx officiel : l'image tourne en root pour ouvrir le port 80. Passer à nginx-unprivileged change le port (8080) et demande de modifier l'infra.
+AVD-DS-0002
