@@ -3,7 +3,7 @@ import { session } from '../auth/session';
 import { server } from './server';
 import { tokens } from './tokens';
 
-type Method = 'get' | 'post' | 'patch' | 'delete';
+type Method = 'get' | 'post' | 'patch' | 'put' | 'delete';
 
 export type Sent = { headers: Headers; body: unknown; url: URL };
 

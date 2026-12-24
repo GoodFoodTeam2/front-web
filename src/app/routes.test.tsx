@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { session } from '../auth/session';
 import { mock, offline, reply, signIn } from '../test/api';
-import { cartOf } from '../test/fixtures';
+import { cartOf, clientProfile } from '../test/fixtures';
 import { renderApp } from '../test/render';
 import { tokens } from '../test/tokens';
 
@@ -47,6 +47,7 @@ async function choosePassword(user: UserEvent, confirmation = PASSWORD) {
 describe('connexion', () => {
   it('redirige vers la connexion puis revient à la page demandée', async () => {
     const login = mock('post', LOGIN, reply(tokens()));
+    mock('get', '/auth/api/auth/me', reply(clientProfile));
     mock('get', '/order/v1/cart', reply(cartOf(0)));
     const { user, router } = renderApp('/profil/informations');
 

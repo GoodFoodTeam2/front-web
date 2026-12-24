@@ -4,7 +4,8 @@ export const ORDER_STATUS: Record<OrderStatus, string> = {
   created: 'En attente de paiement',
   paid: 'Payée',
   preparing: 'En préparation',
-  completed: 'Terminée',
+  completed: 'Préparation terminée',
+  delivered: 'Livrée',
   cancelled: 'Annulée',
 };
 

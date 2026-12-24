@@ -3,7 +3,7 @@ import { readProfile } from './profile';
 import { session } from './session';
 
 export function useSession() {
-  const { tokens, expired } = useSyncExternalStore(
+  const { tokens, expired, passwordChanged } = useSyncExternalStore(
     session.subscribe,
     session.get,
   );
@@ -11,5 +11,10 @@ export function useSession() {
     () => (tokens ? readProfile(tokens.accessToken) : null),
     [tokens],
   );
-  return { isAuthenticated: tokens !== null, expired, profile };
+  return {
+    isAuthenticated: tokens !== null,
+    expired,
+    passwordChanged,
+    profile,
+  };
 }

@@ -9,7 +9,7 @@ import { Field } from '../components/Field';
 import { useSubmit } from '../components/useSubmit';
 
 export function LoginPage() {
-  const { expired } = useSession();
+  const { expired, passwordChanged } = useSession();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { error, pending, submit } = useSubmit(() =>
@@ -21,6 +21,12 @@ export function LoginPage() {
       title="Heureux de vous revoir"
       subtitle="Connectez-vous pour retrouver vos restaurants et vos commandes."
     >
+      <Alert
+        tone="success"
+        message={
+          passwordChanged ? 'Mot de passe modifié. Reconnectez-vous.' : null
+        }
+      />
       <Alert
         message={
           error ??

@@ -3,7 +3,7 @@ import { ApiError } from './errors';
 import { readJson, send } from './http';
 
 export type OrderStatus =
-  'created' | 'paid' | 'preparing' | 'completed' | 'cancelled';
+  'created' | 'paid' | 'preparing' | 'completed' | 'delivered' | 'cancelled';
 
 export type Address = {
   line1: string;
