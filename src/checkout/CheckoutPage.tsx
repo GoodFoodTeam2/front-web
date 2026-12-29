@@ -12,6 +12,7 @@ import { Field } from '../components/Field';
 import { LoadError } from '../components/LoadError';
 import { useLoad } from '../components/useLoad';
 import { useSubmit } from '../components/useSubmit';
+import { geocode, type Coordinates } from './geocode';
 
 const COUNTRIES = [
   ['FR', 'France'],
@@ -106,6 +107,32 @@ function CheckoutForm({ restaurant, itemsTotalCents, onCreated }: FormProps) {
   const selected = available.find((slot) => slot.startsAt === startsAt);
   const totalCents = itemsTotalCents + restaurant.deliveryFeeCents;
 
+  const address = {
+    line1: form.line1.trim(),
+    postalCode: form.postalCode.trim(),
+    city: form.city.trim(),
+    countryIsoCode: form.countryIsoCode,
+  };
+  const addressKey = JSON.stringify(address);
+  const [located, setLocated] = useState<{
+    key: string;
+    coordinates: Coordinates | null;
+  } | null>(null);
+  const [locating, setLocating] = useState(false);
+  const currentLocation = located?.key === addressKey ? located : null;
+  const canLocate = Boolean(
+    address.line1 &&
+    address.city &&
+    /^[0-9A-Z -]{3,10}$/i.test(address.postalCode),
+  );
+
+  const locate = async () => {
+    setLocating(true);
+    const coordinates = await geocode(address);
+    setLocated({ key: addressKey, coordinates });
+    setLocating(false);
+  };
+
   const bind = (name: keyof typeof form) => ({
     value: form[name],
     onChange: (event: ChangeEvent<HTMLInputElement>) =>
@@ -140,6 +167,9 @@ function CheckoutForm({ restaurant, itemsTotalCents, onCreated }: FormProps) {
     }
     if (!selected) return 'Choisissez un créneau de livraison.';
 
+    const coordinates =
+      currentLocation?.coordinates ?? (await geocode(address));
+
     try {
       const order = await ordersApi.create({
         customer: {
@@ -149,11 +179,9 @@ function CheckoutForm({ restaurant, itemsTotalCents, onCreated }: FormProps) {
           phone,
         },
         shippingAddress: {
-          line1: value('line1'),
+          ...address,
+          ...coordinates,
           line2: value('line2') || undefined,
-          postalCode: value('postalCode'),
-          city: value('city'),
-          countryIsoCode: form.countryIsoCode,
           instructions: value('instructions') || undefined,
         },
         requestedDeliveryAt: selected.startsAt,
@@ -249,6 +277,22 @@ function CheckoutForm({ restaurant, itemsTotalCents, onCreated }: FormProps) {
             placeholder="Digicode, étage…"
             {...bind('instructions')}
           />
+          <button
+            type="button"
+            className="button button-secondary"
+            disabled={!canLocate || locating || pending}
+            onClick={() => void locate()}
+          >
+            {locating
+              ? 'Localisation de l’adresse…'
+              : 'Localiser l’adresse de livraison'}
+          </button>
+          <p className="muted small" role="status">
+            {currentLocation &&
+              (currentLocation.coordinates
+                ? 'Destination localisée.'
+                : 'Adresse introuvable. Vous pouvez quand même commander.')}
+          </p>
         </fieldset>
         <fieldset className="card">
           <legend>Créneau de livraison</legend>

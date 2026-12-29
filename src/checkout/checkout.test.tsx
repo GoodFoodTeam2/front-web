@@ -89,6 +89,59 @@ describe('commande', () => {
     });
   });
 
+  it('joint les coordonnées de l’adresse à la commande', async () => {
+    mock(
+      'get',
+      'https://nominatim.openstreetmap.org/search',
+      reply([{ lat: '43.6045', lon: '1.444' }]),
+    );
+    const created = mock('post', ORDERS, reply(order, 201));
+    mock('get', '/order/v1/orders/o1', reply(order));
+    const { user } = await openCheckout();
+
+    await fill(user);
+    await submit(user);
+
+    await vi.waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]!.body).toMatchObject({
+      shippingAddress: { latitude: 43.6045, longitude: 1.444 },
+    });
+  });
+
+  it('localise l’adresse à la demande et réutilise le résultat', async () => {
+    const geocoded = mock(
+      'get',
+      'https://nominatim.openstreetmap.org/search',
+      reply([{ lat: '43.6', lon: '1.44' }]),
+    );
+    const created = mock('post', ORDERS, reply(order, 201));
+    mock('get', '/order/v1/orders/o1', reply(order));
+    const { user } = await openCheckout();
+    const locate = screen.getByRole('button', { name: /Localiser/ });
+
+    expect(locate).toBeDisabled();
+    await fill(user);
+    await user.click(locate);
+    expect(
+      await screen.findByText('Destination localisée.'),
+    ).toBeInTheDocument();
+    await submit(user);
+
+    await vi.waitFor(() => expect(created).toHaveLength(1));
+    expect(geocoded).toHaveLength(1);
+  });
+
+  it('prévient que l’adresse est introuvable sans bloquer', async () => {
+    const { user } = await openCheckout();
+
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: /Localiser/ }));
+
+    expect(await screen.findByText(/Adresse introuvable/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Adresse'), ' bis');
+    expect(screen.queryByText(/Adresse introuvable/)).not.toBeInTheDocument();
+  });
+
   it.each([
     ['un téléphone invalide', { phone: '0612' }, 'format international'],
     ['un code postal invalide', { postalCode: '1' }, 'code postal valide'],
@@ -274,6 +327,7 @@ describe('suivi et historique', () => {
           longitude: 1.44,
           recordedAt: new Date().toISOString(),
         },
+        address: { ...order.shippingAddress, latitude: 43.61, longitude: 1.45 },
       }),
     );
     mock('get', '/catalogue/v1/restaurants/:id', reply({}, 404));
@@ -282,6 +336,7 @@ describe('suivi et historique', () => {
 
     expect(await screen.findByTitle('Livreur')).toBeInTheDocument();
     expect(screen.getByText('Position du livreur à jour.')).toBeInTheDocument();
+    expect(screen.getByTitle('Adresse de livraison')).toBeInTheDocument();
   });
 
   it('liste les commandes et ouvre leur détail', async () => {

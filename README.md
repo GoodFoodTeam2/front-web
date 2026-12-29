@@ -95,6 +95,9 @@ docker exec goodfood-local-order-1 npm run payment:simulate -- --payment <fake_p
 Ajouter `--result refused` pour simuler un refus.
 
 Le suivi est actualisé toutes les 10 secondes. Quand la livraison est en cours, une carte
-(Leaflet, fonds OpenStreetMap, `VITE_MAP_TILE_URL` pour en changer) montre le restaurant et la
-position du livreur, relue toutes les 5 secondes. L'adresse de livraison n'y figure pas : le
-service Livraison n'en connaît pas les coordonnées.
+(Leaflet, fonds OpenStreetMap, `VITE_MAP_TILE_URL` pour en changer) montre le restaurant,
+l'adresse de livraison et la position du livreur, relue toutes les 5 secondes.
+
+Les coordonnées de l'adresse sont demandées à Nominatim (OpenStreetMap) par le bouton
+« Localiser l'adresse de livraison » ou, à défaut, à la validation de la commande (`VITE_GEOCODING_URL` pour changer de géocodeur). Sans réponse sous 3 secondes ou sans
+résultat, la commande part sans coordonnées et la carte s'affiche sans destination.

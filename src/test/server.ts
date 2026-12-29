@@ -6,4 +6,7 @@ export const server = setupServer(
     '/auth/api/auth/logout',
     () => new HttpResponse(null, { status: 204 }),
   ),
+  http.get('https://nominatim.openstreetmap.org/search', () =>
+    HttpResponse.json([]),
+  ),
 );
