@@ -12,6 +12,8 @@ export type Address = {
   city: string;
   countryIsoCode: string;
   instructions?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 };
 
 export type Order = {
@@ -73,6 +75,7 @@ export type Tracking = {
     longitude: number;
     recordedAt: string;
   } | null;
+  address: Address;
 };
 
 export type Delivery = {

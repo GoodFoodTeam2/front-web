@@ -1,6 +1,6 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { catalogueApi } from '../api/catalogue';
 import { useLoad } from '../components/useLoad';
 import { useCourierTracking } from './useCourierTracking';
@@ -20,6 +20,29 @@ const icon = (emoji: string) =>
     iconAnchor: [19, 19],
   });
 
+function usePlace(
+  map: RefObject<L.Map | null>,
+  places: RefObject<Set<L.Marker>>,
+  emoji: string,
+  title: string,
+  latitude?: number | null,
+  longitude?: number | null,
+) {
+  useEffect(() => {
+    if (!map.current || latitude == null || longitude == null) return;
+    const shown = places.current;
+    const marker = L.marker([latitude, longitude], {
+      icon: icon(emoji),
+      title,
+    }).addTo(map.current);
+    shown.add(marker);
+    return () => {
+      shown.delete(marker);
+      marker.remove();
+    };
+  }, [map, places, emoji, title, latitude, longitude]);
+}
+
 type Props = { deliveryId: string; restaurantId: string };
 
 export default function CourierMap({ deliveryId, restaurantId }: Props) {
@@ -30,9 +53,12 @@ export default function CourierMap({ deliveryId, restaurantId }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const courier = useRef<L.Marker | null>(null);
+  const places = useRef(new Set<L.Marker>());
 
   const position = tracking?.courierPosition ?? null;
   const origin = restaurant.data?.address;
+  const destination = tracking?.address;
+  const hasCourier = position !== null;
 
   useEffect(() => {
     const created = L.map(container.current!, { scrollWheelZoom: false });
@@ -49,17 +75,22 @@ export default function CourierMap({ deliveryId, restaurantId }: Props) {
     };
   }, []);
 
-  useEffect(() => {
-    if (!map.current || origin?.latitude == null || origin.longitude == null) {
-      return;
-    }
-    const marker = L.marker([origin.latitude, origin.longitude], {
-      icon: icon('🍽️'),
-      title: 'Restaurant',
-    }).addTo(map.current);
-    if (!courier.current) map.current.setView(marker.getLatLng(), ZOOM);
-    return () => void marker.remove();
-  }, [origin?.latitude, origin?.longitude]);
+  usePlace(
+    map,
+    places,
+    '🍽️',
+    'Restaurant',
+    origin?.latitude,
+    origin?.longitude,
+  );
+  usePlace(
+    map,
+    places,
+    '🏠',
+    'Adresse de livraison',
+    destination?.latitude,
+    destination?.longitude,
+  );
 
   useEffect(() => {
     if (!map.current) return;
@@ -79,9 +110,24 @@ export default function CourierMap({ deliveryId, restaurantId }: Props) {
         title: 'Livreur',
         zIndexOffset: 1000,
       }).addTo(map.current);
-      map.current.setView(at, ZOOM);
     }
   }, [position]);
+
+  useEffect(() => {
+    const markers = [...places.current];
+    if (courier.current) markers.push(courier.current);
+    if (!map.current || markers.length === 0) return;
+    map.current.fitBounds(
+      L.latLngBounds(markers.map((marker) => marker.getLatLng())),
+      { padding: [40, 40], maxZoom: ZOOM },
+    );
+  }, [
+    hasCourier,
+    origin?.latitude,
+    origin?.longitude,
+    destination?.latitude,
+    destination?.longitude,
+  ]);
 
   const age = position
     ? Math.floor((Date.now() - Date.parse(position.recordedAt)) / 60_000)
